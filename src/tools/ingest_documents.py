@@ -29,7 +29,7 @@ def ingest_documents(
             total_chunks_created=0,
         )
 
-    pdf_paths = sorted(docs_dir.glob("*.pdf"))
+    pdf_paths = sorted(docs_dir.rglob("*.pdf"))
     if not pdf_paths:
         return IngestionResult(
             ingested=0, skipped=0, failed=0,
@@ -85,7 +85,7 @@ def ingest_documents(
             total_chunks += len(chunks)
             logger.info(f"Ingested {doc_name}: {len(pages)} pages, {len(chunks)} chunks")
 
-        except (OSError, ValueError, KeyError) as e:
+        except Exception as e:
             errors.append(f"{doc_name}: {e}")
             failed += 1
 

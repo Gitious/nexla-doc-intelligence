@@ -75,7 +75,7 @@ def parse_pdf_directory(directory: Path) -> dict[str, list[PageText]]:
     if not directory.exists():
         raise FileNotFoundError(f"PDF directory not found: {directory}")
 
-    for pdf_path in sorted(directory.glob("*.pdf")):
+    for pdf_path in sorted(directory.rglob("*.pdf")):
         try:
             pages = parse_pdf(pdf_path)
             if pages:

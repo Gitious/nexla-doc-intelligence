@@ -5,8 +5,8 @@ from src.models import Chunk
 
 
 def _estimate_tokens(text: str) -> int:
-    """Rough token estimate: ~4 chars per token."""
-    return len(text) // 4
+    """Conservative token estimate: ~3 chars per token for academic text."""
+    return len(text) // 3 + 1
 
 
 def _batch_documents(
@@ -65,7 +65,7 @@ def _batch_documents(
     if current_batch:
         batches.append(current_batch)
 
-    return batches
+    return [b for b in batches if b]
 
 
 def embed_documents(

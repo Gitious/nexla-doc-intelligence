@@ -100,7 +100,7 @@ def ingest_documents(directory: str | None = None) -> dict:
 
 def _auto_ingest() -> None:
     """Run ingestion at startup if the docs directory exists."""
-    if _settings.docs_dir.exists() and any(_settings.docs_dir.glob("*.pdf")):
+    if _settings.docs_dir.exists() and any(_settings.docs_dir.rglob("*.pdf")):
         logger.info(f"Auto-ingesting PDFs from {_settings.docs_dir}")
         result = _ingest(_store, _settings)
         logger.info(

@@ -1,0 +1,124 @@
+[
+  {
+    "question": "What methods have been proposed for detecting aggression and hate speech in social media text? Compare approaches from different papers.",
+    "answer": "Methods proposed for detecting aggression and hate speech in social media text include a variety of machine learning, deep learning, and ensemble approaches, often combined with extensive preprocessing and diverse feature engineering techniques.\n\n**Machine Learning Approaches:**\nSeveral systems utilize traditional machine learning classifiers:\n*   **Support Vector Machines (SVMs)** are employed by the EBSI-LIA-UNAM system, often in combination with Passive-Aggressive classifiers and character-based n-gram TF-IDF features [W18-4401.pdf, p.5]. The Isistanitos system also uses an SVM as part of a soft voting ensemble, trained on TF-IDF of stemmed terms and n-grams [W18-4401.pdf, p.5]. MANITBHOPALINDIA uses SVM for English text [W18-4401.pdf, p.6]. The dinel system found SVMs performed better for the surprise Twitter test set, using 300 semantic features [W18-4401.pdf, p.6]. The taraka rama team uses SVMs extensively, including stacked ensembles of SVMs and plain SVMs trained on character and word n-grams, weighted with sublinear TF-IDF [W18-4401.pdf, p.5].\n*   **Logistic Regression** is a common choice, used by DataGeeks with 1-3 word n-grams and 2-6 character n-grams after preprocessing [W18-4401.pdf, p.5]. The na14 system also uses Logistic Regression with word unigrams, TF-IDF vectors, character n-grams, and Google news pre-trained word embeddings [W18-4401.pdf, p.6]. IRIT combines Logistic Regression with a doc2vec model for English Facebook data [W18-4401.pdf, p.6].\n*   **Random Forest classifiers** are used by the hakuchumu system with bag-of-words and binary features like multiple occurrences of letters/punctuation and emoticons [W18-4401.pdf, p.5]. The dinel system achieves the best accuracy on the Facebook test set using Random Forest [W18-4401.pdf, p.6]. The groutar system trains with random forests, augmenting its dataset with an external toxicity dataset [W18-4401.pdf, p.7]. malaypramanick also uses a Random Forest classifier with surface-level features [W18-4401.pdf, p.7].\n*   **Naive Bayes** is utilized by the resham system as one predictor in an ensemble, specifically a Naive Bayes model with CountVectorizer for preprocessing [W18-4401.pdf, p.6]. IreneR employs a Multinomial Naive Bayes classifier with unigrams, bigrams, hedging bigrams/trigrams, and LIWC2015 features [W18-4401.pdf, p.6].\n*   **K Nearest Neighbors (KNN)** is part of the UAEMex-UAPT-TAC2 system, which combines twelve distance measures with a canonical genetic algorithm [W18-4401.pdf, p.7].\n\n**Deep Learning Approaches:**\nMany systems leverage various neural network architectures:\n*   **Recurrent Neural Networks (RNNs)**, including **Long Short-Term Memory (LSTM)** and **Bidirectional LSTMs**, are frequently used. The Isistanitos system includes an RNN with ad-hoc GloVe, sentiwornet, and TF-IDF features [W18-4401.pdf, p.5]. The quine system trains an LSTM with attention and simple embeddings [W18-4401.pdf, p.6]. The resham system uses a recurrent neural network with an embedding layer and two LSTM layers, utilizing pre-trained word vectors [W18-4401.pdf, p.6]. The forest and trees system uses a Pooled Recurrent Unit architecture with pre-trained Fasttext word embeddings [W18-4401.pdf, p.7]. The bhanodaig system uses a bidirectional LSTM [W18-4401.pdf, p.8]. DA-LD-Hildesheim uses LSTM with pretrained Fasttext vectors for English Facebook texts [W18-4401.pdf, p.5]. TakeLab uses a Bidirectional LSTM on GloVe embeddings [W18-4401.pdf, p.5]. The sreeIN system includes LSTM and Bidirectional LSTM in its ensemble [W18-4401.pdf, p.5]. The Julian team uses a bi-directional RNN with fasttext embeddings [W18-4401.pdf, p.5]. Nestor and UAEMex-UAPT1 combine Neural Networks with a new word representation model [W18-4401.pdf, p.6, p.7].\n*   **Convolutional Neural Networks (CNNs)** are also prominent. The IIIT-Delhi system uses a Single channel CNN [W18-4401.pdf, p.6]. IRIT uses a combination of CNN and LSTM for the Twitter test set [W18-4401.pdf, p.6]. The Shusrut system uses an ensemble of CNN 2D with MAXPOOL classifier and an SVM [W18-4401.pdf, p.7]. DA-LD-Hildesheim found CNN performed better for Twitter English and both Hindi datasets [W18-4401.pdf, p.5]. The sreeIN system includes a 4-layer CNN in its ensemble [W18-4401.pdf, p.5]. The uOttawa system uses a MultiCNN (multiple convolution structure with a trainable embedding layer) as part of a Multi-task learning architecture [W18-4401.pdf, p.5].\n*   **Dense Neural Networks** are used by the vista.ue system [W18-4401.pdf, p.6].\n*   **Autoencoders** are employed by the PMRS system, specifically a winner-takes-all autoencoder called Emoti-KATE, for Twitter sentiment classification [W18-4401.pdf, p.6].\n\n**Feature Engineering and Preprocessing:**\n*   **Textual Features**: Many systems rely on TF-IDF, bag-of-words, and n-grams (word and character) [W18-4401.pdf, p.5, p.6].\n*   **Word Embeddings**: GloVe, Fasttext, doc2vec, and Google news pre-trained word embeddings are frequently used to represent words and text [W18-4401.pdf, p.5, p.6, p.7]. Some systems use simple word-to-index embeddings [W18-4401.pdf, p.6].\n*   **Sentiment and Lexicon-based Features**: Sentiwornet, Vader Sentiment analysis, and sentiments associated with emojis are incorporated [W18-4401.pdf, p.5, p.6]. LIWC2015 features (anger and swear words) are also used [W18-4401.pdf, p.6].\n*   **Surface-level Features**: These include multiple occurrences of letters, exclamation marks, question marks, number of lines, uppercase/lowercase letters, digits, named entities, and unicode characters [W18-4401.pdf, p.5, p.7].\n*   **Preprocessing Steps**: Common steps include removing URLs, non-letter characters, non-ascii characters, stopwords, replacing newlines, replacing contractions (e.g., n't with not), stemming, and spelling correction [W18-4401.pdf, p.5, p.6]. For Hindi text, Devanagari texts are transliterated into Roman script [W18-4401.pdf, p.6].\n\n**Ensemble and Hybrid Approaches:**\n*   Many systems utilize **ensemble methods** to combine multiple models. Isistanitos uses soft voting of an RNN and an SVM [W18-4401.pdf, p.5]. The resham system uses an ensemble model of two predictors with soft voting (Naive Bayes and RNN) [W18-4401.pdf, p.6]. The Shusrut system employs an ensemble of CNN 2D with MAXPOOL and an SVM [W18-4401.pdf, p.7]. The sreeIN system uses a voting-based ensemble of CNN, LSTM, and Bidirectional LSTM [W18-4401.pdf, p.5]. The Julian team uses an ensemble of TF-IDF based approaches with a bi-directional RNN [W18-4401.pdf, p.5]. The taraka rama team uses a stacked ensemble classifier (SVM on top of an ensemble of SVMs) for certain datasets [W18-4401.pdf, p.5].\n*   **Hybrid approaches** combine traditional ML with deep learning, as seen in the IRIT system (doc2vec + logistic regression, or CNN + LSTM) [W18-4401.pdf, p.6].\n\n**Data Augmentation and Multilingualism:**\n*   **Data augmentation** strategies include using external toxicity datasets (groutar) [W18-4401.pdf, p.7] and translation (resham for Hindi, Julian team) [W18-4401.pdf, p.5, p.6].\n*   For **multilingual tasks**, approaches include transliteration for Hindi (na14) [W18-4401.pdf, p.6] and aligning word vectors from different languages using SVD matrices (forest and trees) [W18-4401.pdf, p.7].\n\n**Unsupervised Approaches:**\n*   The Unito system is the only unsupervised approach mentioned, relying solely on a multilingual lexicon of aggressive words derived from an Italian lexicon through automatic translation [W18-4401.pdf, p.7, p.8]. It classifies sentences based on the presence of directly offensive versus potentially offensive words [W18-4401.pdf, p.8].\n\n**Comparison of Approaches:**\nWhile many systems employ similar core techniques like n-grams, TF-IDF, and various neural networks, their specific implementations and combinations differ:\n*   **Model Complexity**: Approaches range from simpler Logistic Regression and Naive Bayes (DataGeeks, na14, IreneR, resham) to complex deep learning architectures like LSTMs with attention (quine, Nikhil et al.), CNNs (IIIT-Delhi), and multi-task learning (uOttawa, Orabi et al.) [W18-4401.pdf, p.5, p.6, p.11].\n*   **Feature Emphasis**: Some systems focus on traditional lexical features (hakuchumu, IreneR), while others heavily rely on advanced word embeddings (Isistanitos, DA-LD-Hildesheim, TakeLab, Julian team, forest and trees) [W18-4401.pdf, p.5, p.6, p.7]. Some integrate sentiment scores and emoji analysis (Isistanitos, dinel) [W18-4401.pdf, p.5, p.6].\n*   **Ensemble Strategies**: Ensembles vary from simple soft voting (Isistanitos, resham, sreeIN) to stacked classifiers (taraka rama) and combinations of different model types (IRIT, Shusrut, Julian team) [W18-4401.pdf, p.5, p.6, p.7].\n*   **Language Handling**: While many focus on English, some explicitly address Hindi through transliteration (na14) or aligned multilingual embeddings (forest and trees) [W18-4401.pdf, p.6, p.7].\n*   **Data Augmentation**: Most teams used only the provided dataset, but 'groutar' augmented with an external toxicity dataset, and 'Julian team' and 'resham' used translation as data augmentation [W18-4401.pdf, p.5, p.6, p.7, p.8].\n*   **Unsupervised vs. Supervised**: The vast majority are supervised learning approaches, with Unito being a notable exception as an unsupervised lexicon-based system [W18-4401.pdf, p.7, p.8].",
+    "sources": [
+      {
+        "document": "W18-4401.pdf",
+        "pages": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "relevance_score": 0.8057
+      }
+    ],
+    "chunks_used": 10
+  },
+  {
+    "question": "How do pre-trained word embeddings improve neural machine translation, and under what conditions are they most effective?",
+    "answer": "Pre-trained word embeddings improve Neural Machine Translation (NMT) by increasing BLEU scores [N18-2084.pdf, p.1, p.2]. This improvement largely results from a better encoding of the source sentence [N18-2084.pdf, p.2]. Qualitatively, pre-training helps the model capture rarer vocabulary and generate more grammatically well-formed sentences [N18-2084.pdf, p.4]. It provides better representations for less frequent concepts and aids in generating low-frequency words and function words [N18-2084.pdf, p.5]. The underlying mechanism is that the embedding space becomes more consistent, with semantically similar words positioned closer together [N18-2084.pdf, p.3].\n\nPre-trained word embeddings are most effective under specific conditions:\n\n*   **Pre-training Scope** Pre-training word embeddings in either the source or target languages, or both, helps increase BLEU scores, with pre-trained source language embeddings showing a more significant increase [N18-2084.pdf, p.2].\n*   **Resource Scenarios**\n    *   For higher-resource languages, gains are consistent, around 3 BLEU points [N18-2084.pdf, p.2].\n    *   For extremely low-resource languages, gains can be small (e.g., AZ and BE) or very large (e.g., GL, up to 11 BLEU points) [N18-2084.pdf, p.2].\n    *   There is a \"sweet-spot\" where embeddings are most effective: when there is very little training data, but not so little that the system cannot be trained at all [N18-2084.pdf, p.5].\n    *   The gain is highest when the baseline system is poor but not excessively so, typically with a baseline BLEU score in the 3-4 range. A moderately effective system is necessary before pre-training becomes effective [N18-2084.pdf, p.3].\n*   **Language Similarity**\n    *   Pre-trained embeddings tend to be more effective for more similar translation pairs [N18-2084.pdf, p.5]. For example, gains were roughly in order of similarity for GL/PT, AZ/TR, and BE/RU, with GL/PT showing the largest gains [N18-2084.pdf, p.4].\n    *   However, very different languages with low baseline BLEU scores (e.g., RU and HE translating to PT) can also see larger accuracy gains, attributed to having more \"headroom\" for improvement [N18-2084.pdf, p.3].\n    *   In multilingual scenarios, languages like Belarusian (BE) translating to English (EN) may not benefit from pre-training if they are not very similar and have rich morphology [N18-2084.pdf, p.4].\n*   **Word Embedding Alignment**\n    *   In bilingual translation tasks, the alignment of word embeddings was not beneficial, showing insignificant gains or losses [N18-2084.pdf, p.4]. This suggests that a priori alignment may not be necessary in bilingual contexts, as the NMT system can learn projections during training [N18-2084.pdf, p.4, p.5].\n    *   However, aligning word embeddings is helpful in multilingual training scenarios, increasing BLEU scores for all three tested tasks [N18-2084.pdf, p.4, p.5].\n*   **Multilinguality** Pre-training can be useful in multilingual translation systems that share an encoder or decoder between multiple languages [N18-2084.pdf, p.4].",
+    "sources": [
+      {
+        "document": "N18-2084.pdf",
+        "pages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "relevance_score": 0.8271
+      }
+    ],
+    "chunks_used": 10
+  },
+  {
+    "question": "What approaches exist for knowledge graph construction and how are knowledge graphs used to improve language models?",
+    "answer": "Approaches for knowledge graph construction include:\n*   **Generative Approach** COMET (COMmonsEnse Transformer) is a framework for the automatic construction of commonsense knowledge bases [P19-1470.pdf, p.9]. This approach involves a model learning to produce new nodes and identify edges between existing nodes by generating phrases that coherently complete an existing seed phrase and relation type [P19-1470.pdf, p.2].\n*   **Seed Set Training** COMET constructs commonsense KBs by using existing tuples as a seed set of knowledge on which to train a pre-trained language model [P19-1470.pdf, p.2]. The language model adapts its learned representations to knowledge generation, producing novel, high-quality tuples [P19-1470.pdf, p.2].\n*   **Generating Phrases for New Nodes** Some models learn to generate phrases to create new nodes in the knowledge graph, rather than just evaluating full tuples [P19-1470.pdf, p.9]. This can also involve augmenting KB completion models or increasing coverage in commonsense KB construction [P19-1470.pdf, p.9].\n\nKnowledge graphs are used to improve language models in several ways:\n*   **Factual Knowledge Encoding and Recall** Traditional language models struggle to remember and recall facts seen during training [P19-1598.pdf, p.1]. Knowledge graphs provide an external source of facts, allowing models like the Knowledge Graph Language Model (KGLM) to select and copy relevant facts, enabling them to render information never seen before [P19-1598.pdf, p.1, P19-1598.pdf, p.9].\n*   **Generating Factually Correct and High-Quality Text** Existing language models often fail to generate factually correct text about real-world entities [P19-1598.pdf, p.9]. KGLM, by accessing an external knowledge graph, can generate higher-quality, factually correct text [P19-1598.pdf, p.9].\n*   **Handling Rare Entities and Out-of-Vocabulary Tokens** Language models often struggle with the \"long tail\" of rare entities, numbers, and dates, frequently generating \"UNKNOWN\" tokens [P19-1598.pdf, p.6, P19-1598.pdf, p.9]. KGLM addresses this by combining its standard vocabulary with tokens available in the knowledge graph, supporting numbers, dates, and other rare tokens, and demonstrating an ability to generate accurate facts for rare entities [P19-1598.pdf, p.2, P19-1598.pdf, p.6, P19-1598.pdf, p.9].\n*   **Improved Performance Metrics** KGLM achieves significantly better performance than strong baseline language models [P19-1598.pdf, p.1]. It obtains a lower overall perplexity and a substantially lower unknown-penalized perplexity, which is crucial for models that accurately handle rare tokens [P19-1598.pdf, p.2, P19-1598.pdf, p.7].\n*   **Enhanced Factual Completion** KGLM significantly outperforms other language models, including very large ones like GPT-2, in completing sentences requiring factual knowledge, such as \"Barack is married to ____\" [P19-1598.pdf, p.1, P19-1598.pdf, p.2, P19-1598.pdf, p.8].",
+    "sources": [
+      {
+        "document": "P19-1598.pdf",
+        "pages": [
+          1,
+          2,
+          5,
+          6,
+          7,
+          9
+        ],
+        "relevance_score": 0.762
+      },
+      {
+        "document": "P19-1470.pdf",
+        "pages": [
+          2,
+          9
+        ],
+        "relevance_score": 0.7582
+      }
+    ],
+    "chunks_used": 10
+  },
+  {
+    "question": "What neural architectures have been proposed for sequence labeling tasks like named entity recognition and part-of-speech tagging?",
+    "answer": "Neural architectures proposed for sequence labeling tasks, such as Named Entity Recognition (NER) and Part-of-Speech (POS) tagging, often involve a layered structure that processes information at character and word levels before an inference layer assigns labels [P18-4013.pdf, p.2, p.4].\n\nKey architectural components include:\n\n*   **Character Sequence Layer**\n    *   Integrates neural encoders like Recurrent Neural Networks (RNN) and Convolutional Neural Networks (CNN) to process character sequence information [P18-4013.pdf, p.3].\n    *   **Character RNN:** Supports RNN and its variants, Gated Recurrent Unit (GRU) and Long Short-Term Memory (LSTM). It uses bidirectional RNNs to capture both left-to-right and right-to-left sequence information, concatenating the final hidden states as the encoder output [P18-4013.pdf, p.3].\n    *   **Character CNN:** Employs a sliding window to capture local features, followed by max-pooling for an aggregated encoding of the character sequence [P18-4013.pdf, p.3].\n    *   The input to this layer consists of character embeddings [P18-4013.pdf, p.3].\n\n*   **Word Sequence Layer**\n    *   Supports both RNN and CNN as word sequence feature extractors [P18-4013.pdf, p.3].\n    *   **Word RNN:** Includes GRU and LSTM, which are popular structures. Bidirectional RNNs are used to capture left and right contextual information for each word, with hidden vectors from both directions concatenated to represent the word [P18-4013.pdf, p.3].\n    *   **Word CNN:** Utilizes a sliding window, similar to the character CNN, and attaches a nonlinear function to the extracted features [P18-4013.pdf, p.3].\n    *   The input to this layer is a word representation, which can combine word embeddings, character sequence representations, and handcrafted neural features [P18-4013.pdf, p.3, p.4]. This layer can be stacked to build deeper feature extractors [P18-4013.pdf, p.3].\n\n*   **Inference Layer**\n    *   Takes the extracted word sequence representations as features and assigns labels to the word sequence [P18-4013.pdf, p.5].\n    *   **Softmax:** Maps label scores into a probability space. It is efficient due to parallel decoding and supports various loss functions during training [P18-4013.pdf, p.5].\n    *   **Conditional Random Fields (CRF):** Captures label dependencies by adding transition scores between neighboring labels. It is trained with sentence-level maximum log-likelihood loss and uses the Viterbi algorithm for decoding the label sequence with the highest probability, also supporting n-best output [P18-4013.pdf, p.5].\n\n*   **Features:**\n    *   Architectures can incorporate both automatically extracted features (e.g., CNN and LSTM for character sequences) and user-defined/handcrafted features like capitalization [Cap], POS tags [POS], prefixes [Pre], and suffixes [Suf]. These handcrafted features are typically represented through distributed representations via lookup tables [P18-4013.pdf, p.2, p.4].\n\nSpecific examples of architectures mentioned or implemented include:\n*   The first word-level neural network model proposed by Collobert et al. (2011), which used a convolution layer followed by a CRF layer for final prediction [C18-1182.pdf, p.5].\n*   A word LSTM model presented by Huang et al. (2015), which showed improved performance when a CRF layer was added on top [C18-1182.pdf, p.5].\n*   An LSTM-CRF framework with CNN for character sequence encoding, similar to the structure described by Ma and Hovy (2016) [P18-4013.pdf, p.2].",
+    "sources": [
+      {
+        "document": "P18-4013.pdf",
+        "pages": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "relevance_score": 0.8155
+      },
+      {
+        "document": "C18-1182.pdf",
+        "pages": [
+          5
+        ],
+        "relevance_score": 0.7819
+      }
+    ],
+    "chunks_used": 10
+  },
+  {
+    "question": "What methods are used for machine translation evaluation, and how do automatic metrics compare to human evaluation?",
+    "answer": "Machine translation (MT) evaluation employs both manual and automatic methods.\n\n**Methods for Machine Translation Evaluation:**\n\n*   **Manual/Human Evaluation:** This approach can be costly and time-consuming, but it is used to determine system performance [W19-5302.pdf, p.1]. Direct assessment (DA) was used as the sole form of manual evaluation in the WMT19 Metrics Shared Task [W19-5302.pdf, p.1].\n*   **Automatic Evaluation Metrics:** These are used as a practical alternative to manual evaluation, especially in developmental cycles, provided they sufficiently correlate with human judgment [W19-5302.pdf, p.1].\n    *   **Commonly Applied Baselines:** BLEU, SentBLEU, NIST, WER, PER, TER, CDER, and chrF [W19-5302.pdf, p.1].\n    *   **Reimplementations:** chrF+, sacreBLEU-BLEU, and sacreBLEU-chrF [W19-5302.pdf, p.1].\n    *   **Other Specific Metrics:**\n        *   BEER [W19-5302.pdf, p.22, p.23].\n        *   BERTr [W19-5302.pdf, p.24].\n        *   CharacTER (Character) [W19-5302.pdf, p.22, p.23].\n        *   EED (Extended Edit Distance) [W19-5302.pdf, p.22, p.23].\n        *   ESIM [W19-5302.pdf, p.23].\n        *   ibm1-morpheme and ibm1-pos4gram [W19-5302.pdf, p.23, p.24].\n        *   LASIM [W19-5302.pdf, p.24].\n        *   LEPOR (LEPORa, LEPORb) [W19-5302.pdf, p.21, p.23].\n        *   LP [W19-5302.pdf, p.24].\n        *   Meteor++ 2.0 (and Meteor++ 2.0(+copy)) [W19-5302.pdf, p.21, p.24].\n        *   PReP [W19-5302.pdf, p.24].\n        *   UNI (and UNI+) [W19-5302.pdf, p.24].\n        *   USFD (and USFD-TL) [W19-5302.pdf, p.25].\n        *   WMDO [W19-5302.pdf, p.24].\n        *   YiSi (YiSi-0, YiSi-1, YiSi-1_srl, YiSi-2, YiSi-2_srl) [W19-5302.pdf, p.21, p.23].\n    *   **Neural Frameworks:** COMET (COMET-HTER, COMET-MQM, COMET-RANK) [2020.emnlp-main.213.pdf, p.6].\n    *   **Other Neural Metrics:** BERTSCORE (default and XLM-RoBERTa base) [2020.emnlp-main.213.pdf, p.6].\n    *   **Reference-less Metrics:** Ten such metrics were submitted to the joint task with WMT19 Quality Estimation Task, \"QE as a Metric\" [W19-5302.pdf, p.1].\n\n**Comparison of Automatic Metrics to Human Evaluation:**\n\nAutomatic metrics are evaluated based on how well they correlate with human judgments at both the system level (manual ranking) and segment level (human judgments of segment quality) [W19-5302.pdf, p.1].\n\nHowever, findings from the WMT19 Metrics Shared Task indicated that segment-level correlations for all submitted metrics were \"frustratingly low\" [2020.emnlp-main.213.pdf, p.6]. Furthermore, these metrics demonstrated a \"dramatic lack of ability to correctly rank strong MT systems\" [2020.emnlp-main.213.pdf, p.6].\n\nIn contrast, COMET models (COMET-HTER, COMET-MQM, COMET-RANK) have been shown to outperform baseline metrics like BLEU and CHRF, as well as YISI-1 and BERTSCORE, often by significant margins, in terms of correlation levels [2020.emnlp-main.213.pdf, p.6]. Specifically, the DARR Ranker model within the COMET framework outperformed the two Estimators in seven out of eight language pairs [2020.emnlp-main.213.pdf, p.6].",
+    "sources": [
+      {
+        "document": "W19-5302.pdf",
+        "pages": [
+          1,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29
+        ],
+        "relevance_score": 0.8135
+      },
+      {
+        "document": "2020.emnlp-main.213.pdf",
+        "pages": [
+          6
+        ],
+        "relevance_score": 0.7521
+      }
+    ],
+    "chunks_used": 10
+  }
+]

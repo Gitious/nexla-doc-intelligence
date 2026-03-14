@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     # Embedding
     embedding_model: str = "voyage-context-3"
     embedding_dimensions: int = 1024
-    embedding_batch_max_tokens: int = 120_000
-    embedding_doc_max_tokens: int = 32_000
+    embedding_batch_max_tokens: int = 80_000  # 120K API limit; conservative for estimation errors
+    embedding_doc_max_tokens: int = 10_000  # 32K API limit; very conservative for dense financial docs
 
     # LLM
     llm_model: str = "gemini-2.5-flash"
