@@ -34,7 +34,7 @@ cp -r /path/to/your/pdfs/* docs/pdfs/
 
 **Option A:** Download the pre-built ChromaDB index from [GitHub Releases](https://github.com/yourusername/nexla-mcp-doc-intelligence/releases) and extract `.chroma/` to the project root. Skips embedding entirely.
 
-**Option B:** Run ingestion (~20-60 min depending on corpus size):
+**Option B:** Run ingestion (~60-120 min depending on corpus size):
 
 ```bash
 uv run python -c "
@@ -238,6 +238,10 @@ Generate a summary of a specific document. Cached after first generation.
 | `document_name` | string | yes      | Exact filename (e.g. `"P19-1598.pdf"`) |
 
 
+```
+Summarize a paper: get_document_summary("P19-1598.pdf")
+```
+
 ```json
 {
   "document": "P19-1598.pdf",
@@ -256,6 +260,10 @@ Ingest PDFs on demand. Skips already-indexed documents.
 | ----------- | ------ | -------- | ------------ | --------------------- |
 | `directory` | string | no       | `docs/pdfs/` | Path to PDF directory |
 
+
+```
+Ingest new documents: ingest_documents("/path/to/new/pdfs")
+```
 
 ```json
 {
