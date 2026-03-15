@@ -2,7 +2,7 @@
 
 An MCP server that lets AI agents ask natural language questions across ~250 PDF documents and get grounded, source-attributed answers. Uses a RAG pipeline with contextualized embeddings, hybrid search (vector + BM25), and LLM synthesis with inline citations.
 
-229 documents ingested, 24,857 chunks indexed, every answer cites `[DocName, p.X]`.
+Tested with 229 research papers and financial reports (24,857 chunks). Every answer cites `[DocName, p.X]`.
 
 ## Setup
 
@@ -117,6 +117,26 @@ uv run pytest tests/ -v
 └──────────────────────────────────────────────────────────────┘
 ```
 
+### Project Structure
+
+```
+src/
+  server.py            - FastMCP entry point, tool registration
+  config.py            - Pydantic settings, env vars
+  models.py            - Shared data models (Chunk, QueryResult, etc.)
+  ingestion/
+    pdf_parser.py      - PyMuPDF text extraction with page tracking
+    chunker.py         - Non-overlapping paragraph-boundary splitting
+  retrieval/
+    embeddings.py      - Voyage AI contextualized embeddings with retry
+    vector_store.py    - ChromaDB + BM25 hybrid search with RRF
+  qa/
+    engine.py          - Gemini RAG synthesis with citation formatting
+  tools/
+    query_documents.py, search_documents.py, list_documents.py,
+    get_document_summary.py, ingest_documents.py
+```
+
 ### Why No Chunk Overlap
 
 `voyage-context-3` receives all chunks from a document as an ordered list and produces context-aware embeddings for each chunk. Each chunk's embedding already captures its meaning within the full document, making overlap unnecessary and reducing total chunks by ~20%.
@@ -127,12 +147,14 @@ Ground truth testing against the QA pairs bundled with the dataset revealed that
 
 Adding BM25 keyword search and merging results with Reciprocal Rank Fusion (RRF) fixed this. Validation results:
 
-| Query | Vector Only | Hybrid (Vector + BM25) |
-|-------|-----------|----------------------|
-| KGLM birthdate accuracy | Not in top-20 | Rank #5 |
-| Facebook aggression dataset size | Not in top-20 | Rank #2 |
-| Google Translate gender bias | Rank #4 | Rank #1 |
-| Common Crawl GLUE accuracy | Rank #1 | Rank #1 |
+
+| Query                            | Vector Only   | Hybrid (Vector + BM25) |
+| -------------------------------- | ------------- | ---------------------- |
+| KGLM birthdate accuracy          | Not in top-20 | Rank #5                |
+| Facebook aggression dataset size | Not in top-20 | Rank #2                |
+| Google Translate gender bias     | Rank #4       | Rank #1                |
+| Common Crawl GLUE accuracy       | Rank #1       | Rank #1                |
+
 
 Evaluated on 50 randomly sampled ground truth QA pairs from the dataset: **98% hit rate** (correct source doc in top-8), 74% rank-1, average rank 1.5.
 
@@ -142,11 +164,13 @@ Evaluated on 50 randomly sampled ground truth QA pairs from the dataset: **98% h
 
 Ask a question and get a grounded answer with source citations.
 
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `question` | string | yes | — | The question to answer |
-| `document_name` | string | no | all docs | Restrict to a specific document |
-| `top_k` | int | no | 8 | Chunks to retrieve |
+
+| Parameter       | Type   | Required | Default  | Description                     |
+| --------------- | ------ | -------- | -------- | ------------------------------- |
+| `question`      | string | yes      | —        | The question to answer          |
+| `document_name` | string | no       | all docs | Restrict to a specific document |
+| `top_k`         | int    | no       | 8        | Chunks to retrieve              |
+
 
 ```
 Ask query_documents: "How do pre-trained embeddings help low-resource translation?"
@@ -154,9 +178,9 @@ Ask query_documents: "How do pre-trained embeddings help low-resource translatio
 
 ```json
 {
-  "answer": "Pre-trained embeddings improve NMT by... [N18-2084.pdf, p.2]",
+  "answer": "Pre-trained word embeddings can be particularly effective in Neural Machine Translation (NMT) systems, especially in low-resource settings... [N18-2084.pdf, p.1, p.2]",
   "sources": [
-    {"document": "N18-2084.pdf", "pages": [1, 2, 3], "relevance_score": 0.76}
+    {"document": "N18-2084.pdf", "pages": [1, 2, 3, 4, 5, 6], "relevance_score": 0.8024}
   ],
   "chunks_used": 8
 }
@@ -166,11 +190,13 @@ Ask query_documents: "How do pre-trained embeddings help low-resource translatio
 
 Retrieve raw chunks without LLM synthesis. For agents that want to reason over source material directly.
 
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `query` | string | yes | — | Search query |
-| `document_name` | string | no | all docs | Restrict to a specific document |
-| `top_k` | int | no | 8 | Chunks to retrieve |
+
+| Parameter       | Type   | Required | Default  | Description                     |
+| --------------- | ------ | -------- | -------- | ------------------------------- |
+| `query`         | string | yes      | —        | Search query                    |
+| `document_name` | string | no       | all docs | Restrict to a specific document |
+| `top_k`         | int    | no       | 8        | Chunks to retrieve              |
+
 
 ```
 Use search_documents: "transformer attention mechanisms"
@@ -179,11 +205,11 @@ Use search_documents: "transformer attention mechanisms"
 ```json
 [
   {
-    "text": "The raw chunk text...",
-    "document": "P18-1013.pdf",
-    "pages": [3],
-    "relevance_score": 0.87,
-    "section_header": "Methods"
+    "text": "We achieve this by introducing a cloze-style training objective where the model must predict the center word given lef...",
+    "document": "D19-1539.pdf",
+    "pages": [1],
+    "relevance_score": 0.6744,
+    "section_header": "Cloze-driven Pretraining of Self-attention Networks"
   }
 ]
 ```
@@ -206,15 +232,17 @@ List all ingested documents with metadata. No parameters.
 
 Generate a summary of a specific document. Cached after first generation.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_name` | string | yes | Exact filename (e.g. `"P19-1598.pdf"`) |
+
+| Parameter       | Type   | Required | Description                            |
+| --------------- | ------ | -------- | -------------------------------------- |
+| `document_name` | string | yes      | Exact filename (e.g. `"P19-1598.pdf"`) |
+
 
 ```json
 {
   "document": "P19-1598.pdf",
-  "summary": "This paper presents a knowledge graph language model...",
-  "key_topics": ["knowledge graphs", "language modeling", "factual generation"],
+  "summary": "This paper introduces the Knowledge Graph Language Model (KGLM), a neural language model designed to generate factually correct and fluent text by selecting and copying facts from an external knowledge graph...",
+  "key_topics": ["Knowledge Graph Language Model (KGLM)", "Factual language generation", "External knowledge graphs", "Linked WikiText-2 dataset", "Out-of-vocabulary tokens", "Perplexity", "Factual completion"],
   "pages": 10
 }
 ```
@@ -223,9 +251,11 @@ Generate a summary of a specific document. Cached after first generation.
 
 Ingest PDFs on demand. Skips already-indexed documents.
 
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `directory` | string | no | `docs/pdfs/` | Path to PDF directory |
+
+| Parameter   | Type   | Required | Default      | Description           |
+| ----------- | ------ | -------- | ------------ | --------------------- |
+| `directory` | string | no       | `docs/pdfs/` | Path to PDF directory |
+
 
 ```json
 {
@@ -243,15 +273,17 @@ See [examples/interaction_log.md](examples/interaction_log.md) for full query-re
 
 ## Tech Stack
 
-| Component | Choice | Why |
-|-----------|--------|-----|
-| MCP Framework | FastMCP 3.1 | Decorator-based tool registration, built-in validation |
-| PDF Parsing | PyMuPDF | Fast extraction with font-size metadata for section headers |
-| Embeddings | Voyage AI `voyage-context-3` | Contextualized chunk embeddings, 14% better retrieval than text-embedding-3-large |
-| Vector Store | ChromaDB | Zero-infrastructure persistent storage, cosine similarity |
-| Keyword Search | rank-bm25 | BM25 keyword matching for hybrid retrieval |
-| LLM | Gemini 2.5 Flash | Free tier (250 req/day), strong grounding |
-| Package Manager | uv | Fast dependency resolution |
+
+| Component       | Choice                       | Why                                                                               |
+| --------------- | ---------------------------- | --------------------------------------------------------------------------------- |
+| MCP Framework   | FastMCP 3.1                  | Decorator-based tool registration, built-in validation                            |
+| PDF Parsing     | PyMuPDF                      | Fast extraction with font-size metadata for section headers                       |
+| Embeddings      | Voyage AI `voyage-context-3` | Contextualized chunk embeddings, 14% better retrieval than text-embedding-3-large |
+| Vector Store    | ChromaDB                     | Zero-infrastructure persistent storage, cosine similarity                         |
+| Keyword Search  | rank-bm25                    | BM25 keyword matching for hybrid retrieval                                        |
+| LLM             | Gemini 2.5 Flash             | Free tier (250 req/day), strong grounding                                         |
+| Package Manager | uv                           | Fast dependency resolution                                                        |
+
 
 ## Vibe Coding
 
@@ -267,7 +299,7 @@ I set up `CLAUDE.md` for persistent project context (tech stack, module structur
 
 I configured a [Context7](https://context7.com) MCP server so Claude Code could look up latest docs for FastMCP, Voyage AI, ChromaDB, and google-genai instead of relying on training data. This mattered because several libraries had recent API changes (FastMCP 3.1's tool API, Voyage's `contextualized_embed` endpoint, the new `google-genai` SDK replacing `google-generativeai`).
 
-I added custom slash commands (`/test-query`, `/ingest`) for quick iteration without leaving the Claude Code environment.
+I added custom slash commands (`/test-query`, `/ingest`, `/evaluate`) for quick iteration without leaving the Claude Code environment.
 
 ### Build Process
 
@@ -275,7 +307,7 @@ Built module by module following the PRD's implementation order, committing afte
 
 ### Where AI Excelled
 
-Boilerplate, wiring up SDK clients (Voyage, Gemini, ChromaDB), generating Pydantic models from my schemas, writing the test suite (65 tests across all modules), handling the mechanical parts of MCP tool registration. It also caught edge cases I hadn't specified, like handling PDFs in nested subdirectories, or converting ChromaDB's cosine distance to a similarity score.
+toolsBoilerplate, wiring up SDK clients (Voyage, Gemini, ChromaDB), generating Pydantic models from my schemas, writing the test suite (65 tests across all modules), handling the mechanical parts of MCP tool registration. It also caught edge cases I hadn't specified, like handling PDFs in nested subdirectories, or converting ChromaDB's cosine distance to a similarity score.
 
 ### Where I Steered
 
