@@ -204,6 +204,15 @@ class VectorStore:
         else:
             merged = vector_results[:top_k]
 
+        # For BM25-only results (score=0.0), compute actual cosine similarity
+        bm25_only_ids = [doc_id for doc_id, _, _, score in merged if score == 0.0]
+        if bm25_only_ids:
+            cosine_scores = self._compute_cosine_scores(bm25_only_ids, query_embedding)
+            merged = [
+                (doc_id, text, meta, cosine_scores.get(doc_id, score) if score == 0.0 else score)
+                for doc_id, text, meta, score in merged
+            ]
+
         search_results: list[SearchResult] = []
         for doc_id, text, meta, score in merged:
             page_numbers = [int(p) for p in meta["page_numbers"].split(",") if p]
@@ -223,18 +232,24 @@ class VectorStore:
         bm25_results: list[tuple[str, str, dict, float]],
         top_k: int,
     ) -> list[tuple[str, str, dict, float]]:
-        """Reciprocal Rank Fusion: combine two ranked lists into one."""
-        # Build RRF scores by chunk ID
+        """Reciprocal Rank Fusion: combine two ranked lists into one.
+
+        Uses RRF scores for ranking but returns the original vector
+        cosine similarity as the display score.
+        """
         rrf_scores: dict[str, float] = {}
         chunk_data: dict[str, tuple[str, dict]] = {}
+        vector_scores: dict[str, float] = {}
 
-        for rank, (doc_id, text, meta, _) in enumerate(vector_results):
+        for rank, (doc_id, text, meta, cosine_score) in enumerate(vector_results):
             rrf_scores[doc_id] = rrf_scores.get(doc_id, 0) + 1.0 / (RRF_K + rank + 1)
             chunk_data[doc_id] = (text, meta)
+            vector_scores[doc_id] = cosine_score
 
         for rank, (doc_id, text, meta, _) in enumerate(bm25_results):
             rrf_scores[doc_id] = rrf_scores.get(doc_id, 0) + 1.0 / (RRF_K + rank + 1)
-            chunk_data[doc_id] = (text, meta)
+            if doc_id not in chunk_data:
+                chunk_data[doc_id] = (text, meta)
 
         # Sort by RRF score descending
         sorted_ids = sorted(rrf_scores, key=lambda x: rrf_scores[x], reverse=True)
@@ -242,9 +257,33 @@ class VectorStore:
         merged: list[tuple[str, str, dict, float]] = []
         for doc_id in sorted_ids[:top_k]:
             text, meta = chunk_data[doc_id]
-            merged.append((doc_id, text, meta, rrf_scores[doc_id]))
+            # Use original cosine score if available, otherwise 0.0 (BM25-only result)
+            display_score = vector_scores.get(doc_id, 0.0)
+            merged.append((doc_id, text, meta, display_score))
 
         return merged
+
+    def _compute_cosine_scores(
+        self,
+        chunk_ids: list[str],
+        query_embedding: list[float],
+    ) -> dict[str, float]:
+        """Compute cosine similarity for specific chunk IDs against a query."""
+        result = self._collection.get(ids=chunk_ids, include=["embeddings"])
+        scores: dict[str, float] = {}
+
+        if not result["ids"] or result["embeddings"] is None:
+            return scores
+
+        for doc_id, embedding in zip(result["ids"], result["embeddings"]):
+            # Cosine similarity: dot product of normalized vectors
+            dot = sum(a * b for a, b in zip(query_embedding, embedding))
+            mag_q = sum(a * a for a in query_embedding) ** 0.5
+            mag_e = sum(a * a for a in embedding) ** 0.5
+            if mag_q > 0 and mag_e > 0:
+                scores[doc_id] = round(dot / (mag_q * mag_e), 4)
+
+        return scores
 
     def list_documents(self) -> list[DocumentInfo]:
         """List all indexed documents with metadata."""
