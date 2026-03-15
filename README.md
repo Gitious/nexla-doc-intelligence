@@ -85,6 +85,10 @@ Add to your MCP client (Claude Desktop, Claude Code, etc.):
 
 ```bash
 uv run pytest tests/ -v
+
+# If pytest is not found, install dev dependencies first:
+uv sync --extra dev
+uv run pytest tests/ -v
 ```
 
 ## Architecture
