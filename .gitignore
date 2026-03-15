@@ -25,4 +25,7 @@ Thumbs.db
 .python-version
 
 # PDFs (too large for git)
-docs/pdfs/*.pdf
+docs/pdfs/
+
+# Misc
+setup1.txt
