@@ -79,7 +79,7 @@ def answer_question(
 
     # Retrieve
     query_embedding = embed_query(question, settings)
-    results = store.search(query_embedding, top_k=k, document_name=document_name)
+    results = store.search(query_embedding, top_k=k, document_name=document_name, query_text=question)
 
     if not results:
         return QueryResult(

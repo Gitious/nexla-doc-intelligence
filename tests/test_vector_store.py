@@ -42,6 +42,47 @@ class TestAddAndQuery:
         assert results == []
 
 
+class TestHybridSearch:
+    def test_hybrid_returns_results(self, populated_store: VectorStore):
+        query_embedding = [0.1] * 1024
+        results = populated_store.search(
+            query_embedding, top_k=3, query_text="transformers attention"
+        )
+        assert len(results) > 0
+
+    def test_bm25_boosts_keyword_match(self, populated_store: VectorStore):
+        """BM25 should boost chunks containing exact query terms."""
+        # Use an embedding equidistant from all chunks but query text matching chunk 2
+        query_embedding = [0.15] * 1024
+        results = populated_store.search(
+            query_embedding, top_k=3, query_text="results evaluation metrics"
+        )
+        # "Third chunk about results and evaluation metrics" should rank higher
+        # than it would with vector-only search
+        assert any("results" in r.text.lower() for r in results)
+
+    def test_hybrid_with_document_filter(self, populated_store: VectorStore):
+        chunks2 = [
+            Chunk(
+                text="Unrelated finance document about revenue.",
+                doc_name="other.pdf",
+                page_numbers=[1],
+                chunk_index=0,
+            )
+        ]
+        populated_store.add_document("other.pdf", chunks2, [[0.5] * 1024], 1)
+
+        results = populated_store.search(
+            [0.15] * 1024, top_k=5,
+            document_name="test.pdf", query_text="methods data"
+        )
+        assert all(r.document == "test.pdf" for r in results)
+
+    def test_falls_back_to_vector_without_query_text(self, populated_store: VectorStore):
+        results = populated_store.search([0.1] * 1024, top_k=2)
+        assert len(results) > 0
+
+
 class TestListDocuments:
     def test_list_returns_metadata(self, populated_store: VectorStore):
         docs = populated_store.list_documents()

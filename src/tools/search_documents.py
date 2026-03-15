@@ -21,4 +21,5 @@ def search_documents(
         query_embedding=query_embedding,
         top_k=top_k,
         document_name=document_name,
+        query_text=query,
     )
