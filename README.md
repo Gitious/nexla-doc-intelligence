@@ -287,39 +287,48 @@ See [examples/interaction_log.md](examples/interaction_log.md) for full query-re
 
 ## Vibe Coding
 
-I used Claude Code as my primary development tool for this project. Here's how I approached it and what I learned.
+I used Claude Code as my primary development tool for this project. Here's what worked, what didn't, and what I learned.
 
-### PRD-First
+### PRD-First Workflow
 
-Before writing code, I wrote a detailed PRD covering architecture, data flow, chunking strategy, tool schemas, and implementation order. This gave Claude Code clear requirements to work against instead of improvising. The PRD went through iterative Q&A. I'd answer one design question at a time so we could converge on the right approach.
+Before writing code, I wrote a detailed PRD covering architecture, data flow, chunking strategy, tool schemas, and implementation order. This gave Claude Code clear requirements to work against instead of improvising. The PRD went through iterative Q&A. I'd answer one design question at a time so we could converge on the right approach rather than getting a full plan dumped at once.
 
-### Giving the AI Context
+### Setting Up the AI
 
-I set up `CLAUDE.md` for persistent project context (tech stack, module structure, constraints like "every answer MUST include source attribution") and `AGENTS.md` to define module boundaries and dependency direction so the AI wouldn't cross concerns.
+The full AI workflow config is committed to the repo, so anyone cloning it gets the complete setup:
 
-I configured a [Context7](https://context7.com) MCP server so Claude Code could look up latest docs for FastMCP, Voyage AI, ChromaDB, and google-genai instead of relying on training data. This mattered because several libraries had recent API changes (FastMCP 3.1's tool API, Voyage's `contextualized_embed` endpoint, the new `google-genai` SDK replacing `google-generativeai`).
-
-I added custom slash commands (`/test-query`, `/ingest`, `/evaluate`) for quick iteration without leaving the Claude Code environment.
+- `CLAUDE.md` - persistent project context (tech stack, module structure, constraints like "every answer MUST include source attribution")
+- `AGENTS.md` - module boundaries and dependency direction so the AI wouldn't cross concerns
+- `PRD.md` - the full design document the AI implemented against
+- `.mcp.json` - [Context7](https://context7.com) MCP server config so Claude Code could look up latest docs for FastMCP, Voyage AI, ChromaDB, and google-genai instead of relying on training data
+- `.claude/commands/` - custom skills for quick iteration:
+  - `/test-query` - runs a query through the full RAG pipeline and checks that citations and sources are present
+  - `/ingest` - triggers PDF ingestion and reports results
+  - `/evaluate` - runs ground truth retrieval evaluation against the dataset's QA pairs
 
 ### Build Process
 
-Built module by module following the PRD's implementation order, committing after each phase: config/models → PDF parser + chunker → embeddings + vector store → QA engine → MCP tools + server → tests. Each module was tested before moving on.
+I structured each session around a single phase: "build the retrieval module, use context7 for the voyageai api docs, commit when done." This kept the AI focused and the git history clean. The full order was: config/models, PDF parser + chunker, embeddings + vector store, QA engine, MCP tools + server, tests. Each module was tested before moving on.
 
-### Where AI Excelled
+### What Worked
 
-toolsBoilerplate, wiring up SDK clients (Voyage, Gemini, ChromaDB), generating Pydantic models from my schemas, writing the test suite (65 tests across all modules), handling the mechanical parts of MCP tool registration. It also caught edge cases I hadn't specified, like handling PDFs in nested subdirectories, or converting ChromaDB's cosine distance to a similarity score.
+Boilerplate, wiring up SDK clients (Voyage, Gemini, ChromaDB), generating Pydantic models from my schemas, writing the test suite (65 tests across all modules), handling the mechanical parts of MCP tool registration. Claude Code was also good at catching edge cases I hadn't specified, like handling PDFs in nested subdirectories, or converting ChromaDB's cosine distance to a similarity score.
 
-### Where I Steered
+The architecture decisions were mine. I chose `voyage-context-3` over simpler embedding models specifically for its contextualized chunk embedding approach, where the model sees all chunks from a document together. This eliminates the need for chunk overlap. I designed the no-overlap chunking strategy around this capability. The AI wouldn't have known to do this on its own.
 
-I chose `voyage-context-3` over simpler embedding models specifically for its contextualized chunk embedding approach, where the model sees all chunks from a document together, which eliminates the need for chunk overlap. I designed the no-overlap chunking strategy around this capability. The AI wouldn't have known to do this on its own.
+I also ran ground truth testing against the QA pairs from the dataset and found that pure semantic search missed specific factual queries. Correct documents weren't even in the top-20. I diagnosed the root cause (semantic embeddings match general concepts but miss keyword-specific terms in tables) and directed the addition of BM25 hybrid search with RRF fusion, which brought all 4 test queries into the top-8.
 
-When large documents exceeded Voyage's 32K token limit, the AI's instinct was to lower the token limit globally from 32K to 10K. This "fixed" the error but degraded embedding quality for 65% of the corpus by splitting documents that didn't need splitting. I caught this and redirected to the right approach: keep the limit at 28K and add retry logic that only splits the specific documents that actually exceed the API limit.
+### What Didn't Work
 
-I ran ground truth testing against the QA pairs from the dataset and found that pure semantic search missed specific factual queries. Correct documents weren't even in the top-20. I diagnosed the root cause (semantic embeddings match general concepts but miss keyword-specific terms in tables) and directed the addition of BM25 hybrid search with RRF fusion, which brought all 4 test queries into the top-8.
+**Context7 wasn't used automatically.** I configured the Context7 MCP server specifically so Claude Code could look up current library docs. But when it needed API details, its first instinct was to use web search instead. I had to explicitly tell it to use context7 for library documentation lookups.
+
+**Batch ingestion hung for over an hour.** When I asked the AI to optimize ingestion speed, it built a 3-phase pipeline that tried to parse all 229 PDFs, then embed everything, then store everything. Nothing got written to ChromaDB until the entire embedding phase finished. It ran for over an hour with zero visible output before I killed it. I had to revert to per-document processing (parse one doc, embed it, store it, log progress, move to the next) which is slower but actually works and shows progress.
+
+**Token limit "fix" that broke quality.** When two large financial reports exceeded Voyage's 32K token limit, the AI's first fix was lowering the token threshold globally from 32K to 10K. This made the error go away but silently degraded embedding quality for 65% of the corpus by splitting documents that didn't need splitting. The whole point of `voyage-context-3` is that it sees all chunks from a document together, and this change broke that for most documents. I caught it and redirected to the right approach: keep the limit at 28K and add retry logic that only splits the specific documents that actually exceed the API limit.
 
 ### Known Tradeoffs
 
-- **Sequential ingestion:** Documents are embedded one at a time. Batching multiple docs per API call would reduce round trips but adds complexity around error handling when one doc in a batch fails. For a 229-doc corpus this takes ~100 minutes; for larger corpora, batching would be worth it.
+- **Sequential ingestion:** Documents are embedded one at a time. Batching multiple docs per API call would reduce round trips but adds complexity around error handling when one doc in a batch fails. For 229 docs this takes ~100 minutes. For larger corpora, batching would be worth it.
 - **Heuristic token estimation:** We estimate tokens as `len(text) // 3` since Voyage doesn't expose a tokenizer. This is conservative enough to avoid API errors but means some documents that would fit in the 32K window get unnecessarily split.
 - **Large document splitting:** Documents exceeding Voyage's 32K token context window get split into sub-lists, which breaks the contextualized embedding advantage for those chunks. This affects ~30 of the 229 documents (mostly 100+ page financial reports).
 
@@ -327,4 +336,6 @@ I ran ground truth testing against the QA pairs from the dataset and found that 
 
 AI tooling works best when you give it clear constraints and architecture upfront. The PRD-first workflow meant Claude Code was implementing my design rather than making architectural decisions on its own. When I let it make infrastructure decisions without enough context (the token limit issue), it optimized for "make the error go away" rather than "preserve embedding quality." When I gave it clear constraints, it executed quickly and accurately.
 
-This maps well to forward deployed engineering, where you need to quickly ship solutions but can't afford to let the AI make domain decisions without understanding the customer context. The pattern is: understand the problem, design the solution, then use AI to accelerate the implementation. The PRD is the forcing function that ensures you've done the thinking before the building starts.
+Running the provided QA pairs against the system caught retrieval issues that would have been invisible without structured validation. The hybrid search fix that came out of that testing was the single biggest quality improvement in the project.
+
+This maps well to forward deployed engineering, where you need to quickly ship solutions but can't afford to let the AI make domain decisions without understanding the customer context. The pattern is: understand the problem deeply, design the solution, then use AI to accelerate the implementation. The PRD is the forcing function that ensures you've done the thinking before the building starts.
