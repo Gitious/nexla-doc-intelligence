@@ -16,7 +16,7 @@ Tested with 229 research papers and financial reports (24,857 chunks). Every ans
 ### Install
 
 ```bash
-git clone https://github.com/yourusername/nexla-mcp-doc-intelligence.git
+git clone https://github.com/Gitious/nexla-mcp-doc-intelligence.git
 cd nexla-mcp-doc-intelligence
 uv sync
 
@@ -32,7 +32,7 @@ cp -r /path/to/your/pdfs/* docs/pdfs/
 
 ### Ingest
 
-**Option A:** Download the pre-built ChromaDB index from [GitHub Releases](https://github.com/yourusername/nexla-mcp-doc-intelligence/releases) and extract `.chroma/` to the project root. Skips embedding entirely.
+**Option A:** Download the pre-built ChromaDB index from [GitHub Releases](https://github.com/Gitious/nexla-mcp-doc-intelligence/releases) and extract `.chroma/` to the project root. Skips embedding entirely.
 
 **Option B:** Run ingestion (~60-120 min depending on corpus size):
 
