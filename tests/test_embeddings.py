@@ -1,10 +1,12 @@
 from unittest.mock import MagicMock, patch
 
+import voyageai.error
+
 from src.config import Settings
 from src.models import Chunk
 from src.retrieval.embeddings import (
-    _batch_documents,
     _estimate_tokens,
+    _split_texts,
     embed_documents,
     embed_query,
 )
@@ -17,48 +19,20 @@ class TestEstimateTokens:
         assert _estimate_tokens("a" * 99) == 34  # 99 / 3 + 1
 
 
-class TestBatchDocuments:
-    def _make_chunks(self, texts: list[str], doc_name: str = "doc.pdf") -> list[Chunk]:
-        return [
-            Chunk(text=t, doc_name=doc_name, page_numbers=[1], chunk_index=i)
-            for i, t in enumerate(texts)
-        ]
+class TestSplitTexts:
+    def test_single_split(self):
+        texts = ["aaa", "bbb", "ccc"]
+        result = _split_texts(texts, max_tokens=1000)
+        assert result == [["aaa", "bbb", "ccc"]]
 
-    def test_single_small_doc(self):
-        chunks = {"doc.pdf": self._make_chunks(["hello", "world"])}
-        batches = _batch_documents(chunks, max_tokens_per_call=1000, max_tokens_per_doc=500)
-        assert len(batches) == 1
-        assert len(batches[0]) == 1  # one inner list
-        assert batches[0][0] == ["hello", "world"]
+    def test_multiple_splits(self):
+        texts = ["x" * 90, "y" * 90, "z" * 90]  # each ~31 tokens
+        result = _split_texts(texts, max_tokens=35)
+        assert len(result) == 3
+        assert result[0] == ["x" * 90]
 
-    def test_multiple_docs_single_batch(self):
-        chunks = {
-            "a.pdf": self._make_chunks(["aaa"], "a.pdf"),
-            "b.pdf": self._make_chunks(["bbb"], "b.pdf"),
-        }
-        batches = _batch_documents(chunks, max_tokens_per_call=1000, max_tokens_per_doc=500)
-        assert len(batches) == 1
-        assert len(batches[0]) == 2
-
-    def test_splits_across_batches_when_over_limit(self):
-        # Each chunk ~34 tokens (100 chars / 3 + 1), max_tokens_per_call=40
-        chunks = {
-            "a.pdf": self._make_chunks(["x" * 100], "a.pdf"),
-            "b.pdf": self._make_chunks(["y" * 100], "b.pdf"),
-        }
-        batches = _batch_documents(chunks, max_tokens_per_call=40, max_tokens_per_doc=500)
-        # Filter out any empty batches from the splitting logic
-        non_empty = [b for b in batches if b]
-        assert len(non_empty) == 2
-
-    def test_large_doc_split_into_sublists(self):
-        # Doc with 3 chunks, each ~25 tokens, max_tokens_per_doc=30
-        texts = ["x" * 100, "y" * 100, "z" * 100]
-        chunks = {"big.pdf": self._make_chunks(texts, "big.pdf")}
-        batches = _batch_documents(chunks, max_tokens_per_call=10000, max_tokens_per_doc=30)
-        # Should split into multiple inner lists
-        total_inner_lists = sum(len(b) for b in batches)
-        assert total_inner_lists >= 2
+    def test_empty(self):
+        assert _split_texts([], max_tokens=100) == []
 
 
 class TestEmbedDocuments:
@@ -83,9 +57,37 @@ class TestEmbedDocuments:
 
         assert "doc.pdf" in result
         assert len(result["doc.pdf"]) == 2
-        mock_client.contextualized_embed.assert_called_once()
         call_kwargs = mock_client.contextualized_embed.call_args
         assert call_kwargs.kwargs["input_type"] == "document"
+
+    def test_retries_on_token_error(self, test_settings: Settings):
+        """When a doc exceeds 32K tokens, should retry with split."""
+        chunks = {
+            "big.pdf": [
+                Chunk(text="x" * 100, doc_name="big.pdf", page_numbers=[1], chunk_index=0),
+                Chunk(text="y" * 100, doc_name="big.pdf", page_numbers=[1], chunk_index=1),
+            ],
+        }
+
+        mock_result_2 = MagicMock()
+        mock_result_2.embeddings = [[0.1] * 1024, [0.2] * 1024]
+        mock_ok_response = MagicMock()
+        mock_ok_response.results = [mock_result_2]
+
+        error = voyageai.error.InvalidRequestError(
+            "The example at index 0 has too many tokens"
+        )
+
+        with patch("src.retrieval.embeddings.voyageai.Client") as MockClient:
+            mock_client = MockClient.return_value
+            # First call (full doc) fails, second call (split, both fit) succeeds
+            mock_client.contextualized_embed.side_effect = [error, mock_ok_response]
+
+            result = embed_documents(chunks, test_settings)
+
+        assert "big.pdf" in result
+        assert len(result["big.pdf"]) == 2
+        assert mock_client.contextualized_embed.call_count == 2
 
 
 class TestEmbedQuery:

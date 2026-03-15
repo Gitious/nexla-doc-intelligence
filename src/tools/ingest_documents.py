@@ -16,10 +16,9 @@ def ingest_documents(
     settings: Settings,
     directory: Path | None = None,
 ) -> IngestionResult:
-    """Ingest or re-ingest PDF documents from a directory.
+    """Ingest PDF documents one at a time: parse, chunk, embed, store.
 
-    Skips documents already indexed. Processes each PDF: parse, chunk,
-    embed via Voyage contextualized embeddings, store in ChromaDB.
+    Logs progress after each document. Skips already-indexed docs.
     """
     docs_dir = directory or settings.docs_dir
     if not docs_dir.exists():
@@ -37,43 +36,36 @@ def ingest_documents(
             total_chunks_created=0,
         )
 
+    total = len(pdf_paths)
     ingested = 0
     skipped = 0
     failed = 0
     errors: list[str] = []
     total_chunks = 0
 
-    for pdf_path in pdf_paths:
+    for i, pdf_path in enumerate(pdf_paths, 1):
         doc_name = pdf_path.name
 
-        # Skip already-indexed documents
         if store.is_document_indexed(doc_name):
             skipped += 1
             continue
 
         try:
-            # Parse
             pages = parse_pdf(pdf_path)
             if not pages:
                 errors.append(f"{doc_name}: no extractable text")
                 failed += 1
                 continue
 
-            # Chunk
             chunks = chunk_document(doc_name, pages, settings.chunk_size)
             if not chunks:
                 errors.append(f"{doc_name}: no chunks produced")
                 failed += 1
                 continue
 
-            # Embed
-            doc_embeddings = embed_documents(
-                {doc_name: chunks},
-                settings,
-            )
+            doc_embeddings = embed_documents({doc_name: chunks}, settings)
             embeddings = doc_embeddings[doc_name]
 
-            # Store
             store.add_document(
                 doc_name=doc_name,
                 chunks=chunks,
@@ -83,11 +75,15 @@ def ingest_documents(
 
             ingested += 1
             total_chunks += len(chunks)
-            logger.info(f"Ingested {doc_name}: {len(pages)} pages, {len(chunks)} chunks")
+            logger.info(
+                f"[{i}/{total}] {doc_name}: {len(pages)} pages, "
+                f"{len(chunks)} chunks (total: {ingested} ingested, {skipped} skipped)"
+            )
 
         except Exception as e:
             errors.append(f"{doc_name}: {e}")
             failed += 1
+            logger.error(f"[{i}/{total}] {doc_name}: FAILED - {e}")
 
     return IngestionResult(
         ingested=ingested,
