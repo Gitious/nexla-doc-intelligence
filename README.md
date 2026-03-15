@@ -16,8 +16,8 @@ Tested with 229 research papers and financial reports (24,857 chunks). Every ans
 ### Install
 
 ```bash
-git clone https://github.com/Gitious/nexla-mcp-doc-intelligence.git
-cd nexla-mcp-doc-intelligence
+git clone https://github.com/Gitious/nexla-doc-intelligence.git
+cd nexla-doc-intelligence
 uv sync
 
 cp .env.example .env
@@ -32,7 +32,16 @@ cp -r /path/to/your/pdfs/* docs/pdfs/
 
 ### Ingest
 
-**Option A:** Download the pre-built ChromaDB index from [GitHub Releases](https://github.com/Gitious/nexla-mcp-doc-intelligence/releases) and extract `.chroma/` to the project root. Skips embedding entirely.
+**Option A: Pre-built index** (recommended for quick start)
+
+Download `chroma-index.zip` from [GitHub Releases](https://github.com/Gitious/nexla-doc-intelligence/releases) and extract:
+
+```bash
+curl -L https://github.com/Gitious/nexla-doc-intelligence/releases/download/v1.0/chroma-index.zip -o chroma-index.zip
+unzip chroma-index.zip
+```
+
+This gives you a `.chroma/` directory with all 229 documents pre-indexed. Set both API keys in `.env` before running - Voyage embeds each query for vector search, Gemini generates the answer.
 
 **Option B:** Run ingestion (~60-120 min depending on corpus size):
 
@@ -66,7 +75,7 @@ Add to your MCP client (Claude Desktop, Claude Code, etc.):
     "doc-intelligence": {
       "command": "uv",
       "args": ["run", "python", "-m", "src"],
-      "cwd": "/path/to/nexla-mcp-doc-intelligence"
+      "cwd": "/path/to/nexla-doc-intelligence"
     }
   }
 }
@@ -218,6 +227,10 @@ Use search_documents: "transformer attention mechanisms"
 
 List all ingested documents with metadata. No parameters.
 
+```
+List all available documents: list_documents()
+```
+
 ```json
 {
   "documents": [
@@ -333,6 +346,8 @@ I also ran ground truth testing against the QA pairs from the dataset and found 
 **Batch ingestion hung for over an hour.** When I asked the AI to optimize ingestion speed, it built a 3-phase pipeline that tried to parse all 229 PDFs, then embed everything, then store everything. Nothing got written to ChromaDB until the entire embedding phase finished. It ran for over an hour with zero visible output before I killed it. I had to revert to per-document processing (parse one doc, embed it, store it, log progress, move to the next) which is slower but actually works and shows progress.
 
 **Token limit "fix" that broke quality.** When two large financial reports exceeded Voyage's 32K token limit, the AI's first fix was lowering the token threshold globally from 32K to 10K. This made the error go away but silently degraded embedding quality for 65% of the corpus by splitting documents that didn't need splitting. The whole point of `voyage-context-3` is that it sees all chunks from a document together, and this change broke that for most documents. I caught it and redirected to the right approach: keep the limit at 28K and add retry logic that only splits the specific documents that actually exceed the API limit.
+
+**Wrong claim about API keys.** The AI insisted that with a pre-built ChromaDB index, users wouldn't need a Voyage API key. I knew this was wrong because every query calls `embed_query()` through Voyage to convert the question into a vector for search. Both API keys are always required regardless of whether you ingest or use the pre-built index.
 
 ### Known Tradeoffs
 
